@@ -14,7 +14,6 @@ def log_results(folder):
         "yeast": "UCI Yeast",
         "spambase": "UCI Spambase",
     }
-    # Parameters describe the experiment. Other CSV columns are measured results.
     parameter_names = ("scenario", "replicate", "pool", "passes", "budget", "k")
 
     for filename, experiment_name in experiments.items():

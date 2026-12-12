@@ -12,14 +12,14 @@ from kmeans import budget_run, refine, seed
 
 ROOT = Path(__file__).resolve().parent
 SCENARIOS = ("Separated", "Overlap", "Imbalance", "Outliers")
-POOLS = (0, 1, 2, 4, 8)  # Uniform, vanilla ++, then three greedy pool sizes.
-BUDGETS = (12, 48)        # Multiples of one full assignment pass (N * K).
+POOLS = (0, 1, 2, 4, 8)  # 0 = uniform, 1 = vanilla ++, 2+ = greedy ++.
+BUDGETS = (12, 48)        # Units of N * K distances.
 N = 480
 K = 6
 
 
 def dataset(scenario, replicate):
-    """Generate one 2D mixture. Change one factor from the separated case."""
+    """Generate a 2D Gaussian mixture."""
     rng = np.random.default_rng([4734, replicate])
     angles = np.arange(K) * (2 * np.pi / K)
     radius = 2.5 if scenario == "Overlap" else 7.0
@@ -30,7 +30,6 @@ def dataset(scenario, replicate):
         counts = [240, 112, 64, 32, 20, 12]
     points = np.repeat(centers, counts, axis=0) + rng.normal(size=(N, 2))
     if scenario == "Outliers":
-        # Replace the first four rows of each 80-point group.
         for group in range(K):
             first = group * 80
             points[first:first + 4] = rng.uniform(-24, 24, size=(4, 2))
@@ -38,7 +37,6 @@ def dataset(scenario, replicate):
 
 
 def synthetic_trials():
-    """Run each method on the same points under each budget."""
     rows = []
     for scenario in SCENARIOS:
         for replicate in range(32):
@@ -47,7 +45,7 @@ def synthetic_trials():
             for passes in BUDGETS:
                 budget = passes * N * K
                 for pool in POOLS:
-                    # Use the same starting random stream for both budgets.
+                    # Both budgets share the same seed.
                     rng = np.random.default_rng([2026, replicate, pool])
                     start = perf_counter()
                     result = budget_run(points, K, pool, budget, rng)
@@ -78,7 +76,6 @@ def load_uci(name):
 
 
 def uci_trials(name):
-    """Keep both the starting and converged SSE for 150 independent starts."""
     points, k, pool = load_uci(name)
     rows = []
     for replicate in range(150):
@@ -109,7 +106,6 @@ def write_rows(path, rows):
 
 
 def demo():
-    """Fit all five methods to one dataset and print where the budget went."""
     points = dataset("Outliers", 0)
     budget = 12 * N * K
     print(f"Outliers, replicate 0, cap = {budget:,} distances")

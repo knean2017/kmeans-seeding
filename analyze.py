@@ -18,7 +18,7 @@ def summarize_budgets(data, target):
     assert (spent + data["unused"] == data["budget"]).all()
     assert (data["unused"] >= 0).all()
 
-    # Check that extending a run's budget never worsens its best known score.
+    # More budget should never increase the best SSE.
     matched = data.pivot(index=["scenario", "replicate", "pool"],
                          columns="passes", values="loss")
     assert (matched[48] <= matched[12] + 1e-10).all()
@@ -41,7 +41,6 @@ def paired_intervals(data):
         scores = trials.pivot(index="replicate", columns="pool", values="loss")
         for pool in POOLS[1:]:
             differences = (scores[pool] - scores[0]).to_numpy()
-            # Each bootstrap sample redraws 32 differences, with replacement.
             samples = rng.choice(differences, size=(10000, len(differences)), replace=True)
             low, high = np.quantile(samples.mean(axis=1), [0.025, 0.975])
             rows.append(dict(scenario=scenario, passes=passes, pool=pool,

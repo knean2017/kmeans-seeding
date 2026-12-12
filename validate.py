@@ -16,7 +16,6 @@ def check_one_fit(points, scenario, pool):
     centers, labels, sse, cost = seed(points, K, pool, rng)
     initial_centers = centers.copy()
 
-    # Calculate seed distances independently, one center at a time.
     direct = np.empty((N, K))
     for index, center in enumerate(centers):
         direct[:, index] = ((points - center) ** 2).sum(axis=1)
@@ -35,7 +34,7 @@ def check_one_fit(points, scenario, pool):
     if not converged:
         raise RuntimeError("Reference test failed to converge")
 
-    # Identical initial centers isolate the Lloyd updates from seeding randomness.
+    # Start both implementations from the same centers.
     reference = KMeans(n_clusters=K, init=initial_centers, n_init=1, tol=0,
                        max_iter=1000, algorithm="lloyd", random_state=811).fit(points)
     assert np.array_equal(labels, reference.labels_)
