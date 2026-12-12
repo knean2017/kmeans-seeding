@@ -1,31 +1,31 @@
-"""Record every measured trial as a separate searchable MLflow run."""
-from pathlib import Path
-import csv
-import time
+"""Make each CSV trial a searchable run in the local MLflow database."""
 
-from mlflow.entities import Metric, Param, RunTag
-from mlflow.tracking import MlflowClient
+import csv
+from pathlib import Path
+
+import mlflow
 
 
 def log_results(folder):
-    db = Path(folder).resolve() / "tracking.db"
-    client = MlflowClient(tracking_uri="sqlite:///" + db.as_posix())
-    for filename in ("budgets", "yeast", "spambase"):
-        name = "Fixed budget" if filename == "budgets" else "UCI " + filename.capitalize()
-        experiment = client.get_experiment_by_name(name)
-        experiment_id = experiment.experiment_id if experiment else client.create_experiment(
-            name, artifact_location="mlflow-artifacts:/kmeans")
-        with (folder / f"{filename}.csv").open(encoding="utf-8", newline="") as f:
-            for row in csv.DictReader(f):
-                params = {key: row[key] for key in (
-                    "scenario", "replicate", "pool", "passes", "budget", "k") if key in row}
-                label = "-".join([filename] + list(params.values()))
-                run = client.create_run(experiment_id, run_name=label)
-                ts = int(time.time() * 1000)
-                metrics = [Metric(key, float(value), ts, 0) for key, value in row.items()
-                           if key not in params]
-                client.log_batch(run.info.run_id, metrics=metrics,
-                                 params=[Param(k, v) for k, v in params.items()],
-                                 tags=[RunTag("source_table", filename + ".csv")])
-                client.set_terminated(run.info.run_id)
+    database = Path(folder).resolve() / "tracking.db"
+    mlflow.set_tracking_uri("sqlite:///" + database.as_posix())
+    experiments = {
+        "budgets": "Fixed budget",
+        "yeast": "UCI Yeast",
+        "spambase": "UCI Spambase",
+    }
+    # Parameters describe the experiment. Other CSV columns are measured results.
+    parameter_names = ("scenario", "replicate", "pool", "passes", "budget", "k")
+
+    for filename, experiment_name in experiments.items():
+        mlflow.set_experiment(experiment_name)
+        with (folder / f"{filename}.csv").open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                parameters = {key: row[key] for key in parameter_names if key in row}
+                metrics = {key: float(value) for key, value in row.items() if key not in parameters}
+                run_name = "-".join([filename, *parameters.values()])
+                with mlflow.start_run(run_name=run_name):
+                    mlflow.log_params(parameters)
+                    mlflow.log_metrics(metrics)
+                    mlflow.set_tag("source_table", filename + ".csv")
 
